@@ -3,8 +3,11 @@ description: >-
   AstroEph ephemeris engine for Dart and Flutter: planets, houses,
   ayanamshas, sunrise and eclipses, offline and with the data built in.
 version: 0.1.0
-# Private for now: blocks accidental publishing.
-publish_to: none
+homepage: https://astroeph.com
+repository: https://github.com/Astroeph/astroeph-dart
+issue_tracker: https://github.com/Astroeph/astroeph-dart/issues
+documentation: https://astroeph.com/docs/
+topics: [astronomy, astrology, ephemeris]
 
 environment:
   sdk: ^3.10.0
