@@ -1,0 +1,129 @@
+name: CI
+
+# The other AstroEph repositories are checked out beside this one. The secret
+# ASTROEPH_READ is only needed while one of them is private.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every push: Linux. Started by hand: every system, for a release.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","ubuntu-24.04-arm","windows-latest","macos-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-dart
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: dart-lang/setup-dart@v1
+      - working-directory: astroeph-dart
+        run: |
+          tool/build.sh
+          dart pub get
+          dart analyze
+          dart test
+      # For Linux the job below makes the files of a release.
+      - if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v5
+        with:
+          name: prebuilt-${{ matrix.os }}
+          path: astroeph-dart/prebuilt
+
+  # Built on an old system, so that it also runs on old servers (glibc 2.28:
+  # Debian 10, RHEL 8 and later).
+  linux:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+            system: linux-x64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+            system: linux-arm64
+    runs-on: ${{ matrix.os }}
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: astroeph-dart
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-dart
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: tool/build.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: prebuilt-${{ matrix.system }}
+          path: astroeph-dart/prebuilt
+
+  phones:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            systems: android-arm64 android-arm android-x64
+            targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          - os: macos-latest
+            systems: ios-arm64 ios_simulator-arm64 ios_simulator-x64
+            targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-dart
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - working-directory: astroeph-dart
+        run: tool/build.sh ${{ matrix.systems }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: prebuilt-phones-${{ matrix.os }}
+          path: astroeph-dart/prebuilt

@@ -1,0 +1,5 @@
+# For `dart pub publish`, in place of .gitignore: the same but for prebuilt/,
+# which a published package must contain.
+.dart_tool/
+build/
+pubspec.lock
