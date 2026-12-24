@@ -2,6 +2,8 @@ name: CI
 
 # The other AstroEph repositories are checked out beside this one. The secret
 # ASTROEPH_READ is only needed while one of them is private.
+# GitHub often has no free Mac with an Apple chip: release files for these are
+# compiled on an Intel Mac, and apple-chip.yml tests on a real one.
 on:
   push:
   pull_request:
@@ -17,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","ubuntu-24.04-arm","windows-latest","macos-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","ubuntu-24.04-arm","windows-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -44,6 +46,14 @@ jobs:
           dart pub get
           dart analyze
           dart test
+      - if: runner.os == 'macOS'
+        name: The same for Apple chips
+        working-directory: astroeph-dart
+        run: |
+          rustup target add aarch64-apple-darwin
+          tool/build.sh macos-arm64
+          test "$(lipo -archs prebuilt/macos-arm64/libastroeph.dylib)" = arm64
+          codesign --verify prebuilt/macos-arm64/libastroeph.dylib
       # For Linux the job below makes the files of a release.
       - if: runner.os != 'Linux'
         uses: actions/upload-artifact@v5
@@ -100,7 +110,7 @@ jobs:
           - os: ubuntu-latest
             systems: android-arm64 android-arm android-x64
             targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
-          - os: macos-latest
+          - os: macos-26-intel
             systems: ios-arm64 ios_simulator-arm64 ios_simulator-x64
             targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
     runs-on: ${{ matrix.os }}

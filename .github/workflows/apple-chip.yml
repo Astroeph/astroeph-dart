@@ -1,0 +1,31 @@
+name: Apple chip
+
+# Started by hand, before a release: the tests on a Mac with an Apple chip.
+# GitHub cancels it when none is free for half an hour; then start it again.
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-dart
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: dart-lang/setup-dart@v1
+      - working-directory: astroeph-dart
+        run: |
+          tool/build.sh
+          dart pub get
+          dart test
